@@ -6,49 +6,55 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-OPENWEATHER_API_KEY = os.environ["OPENWEATHER_API_KEY"]
 OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
 TWILIO_ACCOUNT_SID = os.environ["TWILIO_ACCOUNT_SID"]
 TWILIO_AUTH_TOKEN = os.environ["TWILIO_AUTH_TOKEN"]
-TWILIO_WHATSAPP_FROM = os.environ["TWILIO_WHATSAPP_FROM"]  # e.g. "whatsapp:+14155238886"
-MY_WHATSAPP_NUMBER = os.environ["MY_WHATSAPP_NUMBER"]  # e.g. "whatsapp:+1XXXXXXXXXX"
+TWILIO_WHATSAPP_FROM = os.environ["TWILIO_WHATSAPP_FROM"]
+MY_WHATSAPP_NUMBER = os.environ["MY_WHATSAPP_NUMBER"]
 
-CITY = os.getenv("CITY", "New York,NY,US")
+LATITUDE = os.getenv("LATITUDE", "40.7128")
+LONGITUDE = os.getenv("LONGITUDE", "-74.0060")
+CITY_NAME = os.getenv("CITY_NAME", "New York")
+
+WMO_CODES = {
+    0: "clear sky", 1: "mainly clear", 2: "partly cloudy", 3: "overcast",
+    45: "fog", 48: "freezing fog",
+    51: "light drizzle", 53: "drizzle", 55: "heavy drizzle",
+    61: "light rain", 63: "rain", 65: "heavy rain",
+    71: "light snow", 73: "snow", 75: "heavy snow",
+    80: "light showers", 81: "showers", 82: "heavy showers",
+    95: "thunderstorm", 96: "thunderstorm w/ hail", 99: "severe thunderstorm",
+}
 
 
 def get_weather() -> dict:
-    """Fetch today's weather from OpenWeatherMap."""
-    url = "https://api.openweathermap.org/data/2.5/forecast"
+    """Fetch today's weather from Open-Meteo (free, no API key)."""
+    url = "https://api.open-meteo.com/v1/forecast"
     params = {
-        "q": CITY,
-        "appid": OPENWEATHER_API_KEY,
-        "units": "imperial",
-        "cnt": 8,  # next 24 hours in 3-hour blocks
+        "latitude": LATITUDE,
+        "longitude": LONGITUDE,
+        "daily": "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,weathercode,windspeed_10m_max,uv_index_max",
+        "temperature_unit": "fahrenheit",
+        "windspeed_unit": "mph",
+        "timezone": "America/New_York",
+        "forecast_days": 1,
     }
     resp = requests.get(url, params=params, timeout=10)
     resp.raise_for_status()
-    data = resp.json()
+    daily = resp.json()["daily"]
 
-    temps = [entry["main"]["temp"] for entry in data["list"]]
-    feels = [entry["main"]["feels_like"] for entry in data["list"]]
-    conditions = [entry["weather"][0]["description"] for entry in data["list"]]
-    humidities = [entry["main"]["humidity"] for entry in data["list"]]
-    wind_speeds = [entry["wind"]["speed"] for entry in data["list"]]
-
-    rain_chance = any(
-        entry.get("pop", 0) > 0.3 for entry in data["list"]
-    )
+    weather_code = daily["weathercode"][0]
 
     return {
-        "city": data["city"]["name"],
-        "high": round(max(temps)),
-        "low": round(min(temps)),
-        "feels_like_high": round(max(feels)),
-        "feels_like_low": round(min(feels)),
-        "conditions": list(dict.fromkeys(conditions)),  # unique, ordered
-        "avg_humidity": round(sum(humidities) / len(humidities)),
-        "max_wind": round(max(wind_speeds)),
-        "rain_likely": rain_chance,
+        "city": CITY_NAME,
+        "high": round(daily["temperature_2m_max"][0]),
+        "low": round(daily["temperature_2m_min"][0]),
+        "feels_like_high": round(daily["apparent_temperature_max"][0]),
+        "feels_like_low": round(daily["apparent_temperature_min"][0]),
+        "condition": WMO_CODES.get(weather_code, f"code {weather_code}"),
+        "rain_chance": daily["precipitation_probability_max"][0],
+        "max_wind": round(daily["windspeed_10m_max"][0]),
+        "uv_index": round(daily["uv_index_max"][0]),
     }
 
 
@@ -61,10 +67,10 @@ def generate_outfit_message(weather: dict) -> str:
 Here's today's weather for {weather['city']}:
 - High: {weather['high']}°F / Low: {weather['low']}°F
 - Feels like: {weather['feels_like_high']}°F high, {weather['feels_like_low']}°F low
-- Conditions: {', '.join(weather['conditions'])}
-- Humidity: {weather['avg_humidity']}%
+- Conditions: {weather['condition']}
+- Chance of rain: {weather['rain_chance']}%
 - Wind: up to {weather['max_wind']} mph
-- Rain likely: {'Yes' if weather['rain_likely'] else 'No'}
+- UV index: {weather['uv_index']}
 
 Give me a short, friendly WhatsApp message (2-4 sentences) telling me what to wear today. \
 Be specific about clothing items. Keep it casual and fun. \
@@ -93,7 +99,7 @@ def send_whatsapp(message: str) -> None:
 def main():
     print("Fetching weather...")
     weather = get_weather()
-    print(f"Weather: {weather['high']}°F high, {weather['low']}°F low — {', '.join(weather['conditions'])}")
+    print(f"Weather: {weather['high']}°F high, {weather['low']}°F low — {weather['condition']}")
 
     print("Generating outfit recommendation...")
     message = generate_outfit_message(weather)
