@@ -62,7 +62,7 @@ def generate_outfit_message(weather: dict) -> str:
     """Ask ChatGPT what to wear based on today's weather."""
     client = OpenAI(api_key=OPENAI_API_KEY)
 
-    prompt = f"""You're a helpful, casual friend texting me what to wear today.
+    prompt = f"""You're a helpful, casual friend texting Gila what to wear today.
 
 Here's today's weather for {weather['city']}:
 - High: {weather['high']}°F / Low: {weather['low']}°F
@@ -72,9 +72,9 @@ Here's today's weather for {weather['city']}:
 - Wind: up to {weather['max_wind']} mph
 - UV index: {weather['uv_index']}
 
-Give me a short, friendly WhatsApp message (2-4 sentences) telling me what to wear today. \
-Be specific about clothing items. Keep it casual and fun. \
-Start with a quick weather summary then the outfit recommendation."""
+Give me a short, friendly WhatsApp message (2-4 sentences) telling Gila what to wear today. \
+Start with "Good morning Gila!" then a quick weather summary and the outfit recommendation. \
+Be specific about clothing items. Keep it casual and fun."""
 
     response = client.chat.completions.create(
         model="gpt-4o-mini",
