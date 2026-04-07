@@ -34,8 +34,8 @@ def get_weather() -> dict:
         "latitude": LATITUDE,
         "longitude": LONGITUDE,
         "daily": "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,weathercode,windspeed_10m_max,uv_index_max",
-        "temperature_unit": "fahrenheit",
-        "windspeed_unit": "mph",
+        "temperature_unit": "celsius",
+        "windspeed_unit": "kmh",
         "timezone": "America/New_York",
         "forecast_days": 1,
     }
@@ -62,19 +62,20 @@ def generate_outfit_message(weather: dict) -> str:
     """Ask ChatGPT what to wear based on today's weather."""
     client = OpenAI(api_key=OPENAI_API_KEY)
 
-    prompt = f"""You're a helpful, casual friend texting Gila what to wear today.
+    prompt = f"""You're texting Gila what to wear today.
 
 Here's today's weather for {weather['city']}:
-- High: {weather['high']}°F / Low: {weather['low']}°F
-- Feels like: {weather['feels_like_high']}°F high, {weather['feels_like_low']}°F low
+- High: {weather['high']}°C / Low: {weather['low']}°C
+- Feels like: {weather['feels_like_high']}°C high, {weather['feels_like_low']}°C low
 - Conditions: {weather['condition']}
 - Chance of rain: {weather['rain_chance']}%
-- Wind: up to {weather['max_wind']} mph
+- Wind: up to {weather['max_wind']} km/h
 - UV index: {weather['uv_index']}
 
-Give me a short, friendly WhatsApp message (2-4 sentences) telling Gila what to wear today. \
-Start with "Good morning Gila!" then a quick weather summary and the outfit recommendation. \
-Be specific about clothing items. Keep it casual and fun."""
+Write a short WhatsApp message (2-4 sentences) telling Gila what to wear today. \
+Start with "Good morning Gila!" then give a quick weather summary in Celsius and the outfit recommendation. \
+Be specific about clothing items. Keep the tone natural and straightforward — no excessive emojis, \
+no over-the-top enthusiasm, no "stay fab" type stuff. Just be normal."""
 
     response = client.chat.completions.create(
         model="gpt-4o-mini",
@@ -99,7 +100,7 @@ def send_whatsapp(message: str) -> None:
 def main():
     print("Fetching weather...")
     weather = get_weather()
-    print(f"Weather: {weather['high']}°F high, {weather['low']}°F low — {weather['condition']}")
+    print(f"Weather: {weather['high']}°C high, {weather['low']}°C low — {weather['condition']}")
 
     print("Generating outfit recommendation...")
     message = generate_outfit_message(weather)
